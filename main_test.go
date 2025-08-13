@@ -19,7 +19,20 @@ import (
 var testDB *sql.DB
 
 // setupTestDB initializes a MariaDB test container and sets up the database schema.
-// It returns a teardown function to clean up resources after tests.
+//
+// The test container is created using the `testcontainers-go` library, which allows
+// us to programmatically manage Docker containers for testing purposes. In this case:
+// - A MariaDB container is started with the `mariadb:latest` image.
+// - Environment variables are set to configure the database (e.g., root password and database name).
+// - The container exposes port 3306 for database connections.
+// - The `wait.ForListeningPort` ensures the container is ready before proceeding.
+//
+// Once the container is running, the database connection string (DSN) is constructed
+// using the container's host and mapped port. The schema is then loaded and executed
+// to prepare the database for testing.
+//
+// The function returns a teardown function to clean up resources (e.g., stop the container)
+// after the tests are completed.
 func setupTestDB(t *testing.T) func() {
 	ctx := context.Background()
 	containerReq := testcontainers.ContainerRequest{
@@ -44,6 +57,7 @@ func setupTestDB(t *testing.T) func() {
 		t.Fatalf("DB open error: %v", err)
 	}
 
+	// Load and execute the schema to set up the database tables.
 	schema, err := os.ReadFile("schema.sql")
 	if err != nil {
 		t.Fatalf("Could not read schema.sql: %v", err)
@@ -59,9 +73,7 @@ func setupTestDB(t *testing.T) func() {
 		}
 	}
 
-	// Patch SetupDB for tests
-	SetupDB = func() (*sql.DB, error) { return testDB, nil }
-
+	// Return a teardown function to clean up resources after tests.
 	return func() {
 		testDB.Close()
 		mariaC.Terminate(ctx)
@@ -69,6 +81,12 @@ func setupTestDB(t *testing.T) func() {
 }
 
 // TestClassroomCRUD tests the CRUD operations for the Classroom entity.
+//
+// This test verifies the following operations:
+// - Create: Adds a new classroom to the database.
+// - Read: Retrieves the classroom by ID.
+// - Update: Modifies the classroom's name.
+// - Delete: Removes the classroom from the database.
 func TestClassroomCRUD(t *testing.T) {
 	teardown := setupTestDB(t)
 	defer teardown()
@@ -108,6 +126,12 @@ func TestClassroomCRUD(t *testing.T) {
 }
 
 // TestStudentCRUD tests the CRUD operations for the Student entity.
+//
+// This test verifies the following operations:
+// - Create: Adds a new student to the database.
+// - Read: Retrieves the student by ID.
+// - Update: Modifies the student's name and classroom ID.
+// - Delete: Removes the student from the database.
 func TestStudentCRUD(t *testing.T) {
 	teardown := setupTestDB(t)
 	defer teardown()
